@@ -418,6 +418,9 @@ nav {
   white-space: nowrap;
 }
 .ch-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 11px;
   color: var(--muted);
   margin-top: 1px;
@@ -425,6 +428,21 @@ nav {
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.ch-badge {
+  flex-shrink: 0;
+  max-width: 130px;
+  padding: 1px 6px;
+  border: 1px solid rgba(255, 152, 0, 0.45);
+  border-radius: 999px;
+  background: rgba(255, 152, 0, 0.12);
+  color: var(--warning);
+  font-size: 10px;
+  line-height: 1.4;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .ch-fav {
   background: none;
   border: none;

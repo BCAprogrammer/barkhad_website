@@ -30,21 +30,11 @@
 <link rel="icon" href="../Assets/images/logo.png">
 <link rel="stylesheet" href="styles.css">
 
-<!--
-  hls.js pinned to 1.7.3. Do NOT use @latest — that executes whatever
-  the maintainers publish next, with full origin privileges.
-
-  To enable SRI, generate the hash once and paste it in:
-
-    curl -sL https://cdn.jsdelivr.net/npm/hls.js@1.7.3/dist/hls.min.js \
-      | openssl dgst -sha384 -binary | openssl base64 -A
-
-  Then uncomment the integrity attribute below and test in a private
-  window BEFORE deploying. A wrong hash blocks the script entirely.
--->
+<!-- hls.js pinned to 1.7.3 with SRI; do NOT use @latest. -->
 <script src="https://cdn.jsdelivr.net/npm/hls.js@1.7.3/dist/hls.min.js"
+        integrity="sha384-cciJ0zi8d1uMKC2zJd7jvPY4HQt7W4ByUI/FlMkltvBi31aW61rcpVBhpmW8/NwX"
         crossorigin="anonymous" defer></script>
-<!-- integrity="sha384-PASTE_HASH_HERE" -->
+
 <script src="app.js" defer></script>
 </head>
 <body>
@@ -90,9 +80,15 @@
     </div>
 
     <label class="toggle">
+      <input type="checkbox" id="hide-restricted" checked>
+      Hide restricted
+    </label>
+
+    <label class="toggle">
       <input type="checkbox" id="hide-offline">
       Hide dead links
     </label>
+
 
     <div class="profiles">
       <label for="profile-select" class="sr-only">Switch profile</label>

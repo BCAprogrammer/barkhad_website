@@ -29,7 +29,9 @@
   var favs = new Set();
 
   var hideOffline = localStorage.getItem('hideOffline') === 'true';
+  var hideRestricted = localStorage.getItem('hideRestricted') !== 'false';
   var streamStatus = new Map();   // url -> { status, ts }
+
   var statusSaveTimer = null;
 
   var $ = function (id) { return document.getElementById(id); };
@@ -51,6 +53,21 @@
   function channelKey(ch) {
     return ch.url || ch.id || ch.name;
   }
+
+  function isRestricted(ch) {
+    return !!(ch && (ch.geoBlocked || ch.not247 || ch.vlcOption || ch.insecure));
+  }
+
+  function restrictionLabel(ch) {
+    if (!isRestricted(ch)) return '';
+    var labels = [];
+    if (ch.geoBlocked) labels.push('Geo-blocked');
+    if (ch.not247) labels.push('Not 24/7');
+    if (ch.vlcOption) labels.push('VLC option');
+    if (ch.insecure) labels.push('Insecure');
+    return labels.join(', ');
+  }
+
 
   function currentChannel() {
     return currentIndex >= 0 ? filtered[currentIndex] : null;
@@ -224,6 +241,7 @@
     var out = [];
     var lines = text.split('\n');
     var cur = null;
+    var vlcOption = false;
 
     for (var i = 0; i < lines.length; i++) {
       var line = lines[i].trim();
@@ -234,15 +252,23 @@
         var groupM = line.match(/group-title="([^"]*)"/);
         var logoM  = line.match(/tvg-logo="([^"]*)"/);
         var idM    = line.match(/tvg-id="([^"]*)"/);
+        var name = nameM ? nameM[1].trim() : 'Unknown';
         cur = {
-          name:  nameM  ? nameM[1].trim()  : 'Unknown',
+          name:  name,
           group: groupM ? groupM[1].trim() : 'General',
           logo:  logoM  ? logoM[1].trim()  : '',
           id:    idM    ? idM[1].trim()    : '',
+          geoBlocked: /\[geo-blocked\]/i.test(name),
+          not247: /\[not 24\/7\]/i.test(name),
+          vlcOption: vlcOption,
           url: ''
         };
+        vlcOption = false;
+      } else if (line.indexOf('#EXTVLCOPT') === 0) {
+        vlcOption = true;
       } else if (line.charAt(0) !== '#' && cur) {
         cur.url = line;
+        cur.insecure = /^http:\/\//i.test(line);
         cur.type = categorize(cur);
         out.push(cur);
         cur = null;
@@ -250,6 +276,16 @@
     }
     return out;
   }
+
+  function dedupeChannels(list) {
+    var seen = new Set();
+    return list.filter(function (ch) {
+      if (!ch.url || seen.has(ch.url)) return false;
+      seen.add(ch.url);
+      return true;
+    });
+  }
+
 
   /* ================= LOAD ================= */
   function loadAll() {
@@ -284,7 +320,8 @@
     });
 
     return chain.then(function () {
-      channels = all;
+      channels = dedupeChannels(all);
+
 
       if (channels.length === 0) {
         setStatus('No channels', 'error');
@@ -328,7 +365,9 @@
         return false;
       }
 
+      if (hideRestricted && isRestricted(ch)) return false;
       if (hideOffline && getStream(ch.url) === 'dead') return false;
+
 
       if (q) {
         if (ch.name.toLowerCase().indexOf(q) === -1 &&
@@ -371,6 +410,10 @@
       var dot = status !== 'unknown'
         ? '<span class="stream-dot ' + dotClass + '" aria-hidden="true"></span>'
         : '';
+      var restriction = restrictionLabel(ch);
+      var badge = restriction
+        ? '<span class="ch-badge" title="' + escapeAttr(restriction) + '">' + escapeHtml(restriction) + '</span>'
+        : '';
       var initial = (ch.name || '?').charAt(0).toUpperCase();
 
       html +=
@@ -384,8 +427,9 @@
           '</div>' +
           '<div class="ch-info">' +
             '<div class="ch-name">' + escapeHtml(ch.name) + ' ' + dot + '</div>' +
-            '<div class="ch-group">' + escapeHtml(ch.group) + '</div>' +
+            '<div class="ch-group">' + escapeHtml(ch.group) + badge + '</div>' +
           '</div>' +
+
           '<button type="button" class="ch-fav' + (isFav ? ' on' : '') + '"' +
                   ' data-fav="' + escapeAttr(key) + '"' +
                   ' aria-label="' + (isFav ? 'Remove from favorites' : 'Add to favorites') + '">' +
@@ -649,6 +693,13 @@
     applyFilter();
   });
 
+  $('hide-restricted').addEventListener('change', function (e) {
+    hideRestricted = e.target.checked;
+    try { localStorage.setItem('hideRestricted', hideRestricted); } catch (err) {}
+    applyFilter();
+  });
+
+
   $('profile-select').addEventListener('change', function (e) {
     switchProfile(e.target.value);
   });
@@ -732,6 +783,8 @@
 
   /* ================= START ================= */
   $('hide-offline').checked = hideOffline;
+  $('hide-restricted').checked = hideRestricted;
+
 
   loadProfiles();
   renderProfileSelect();
